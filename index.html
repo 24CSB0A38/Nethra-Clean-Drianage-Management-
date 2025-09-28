@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sewa Sahayata - Smart Drainage Management</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary: #1e40af;
+            --primary-dark: #1e3a8a;
+            --primary-light: #dbeafe;
+            --secondary: #06d6a0;
+            --secondary-dark: #05c191;
+            --secondary-light: #e0faf3;
+            --danger: #ef476f;
+            --warning: #ffd166;
+            --success: #06d6a0;
+            --info: #118ab2;
+            --dark: #073b4c;
+            --light: #f8f9fa;
+            --gray-100: #f1f5f9;
+            --gray-200: #e2e8f0;
+            --gray-300: #cbd5e1;
+            --gray-500: #64748b;
+            --gray-700: #334155;
+            --gray-800: #1e293b;
+            --white: #ffffff;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: var(--gray-800);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            line-height: 1.6;
+        }
+
+        /* Container and Layout */
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: var(--white);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            min-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: var(--white);
+            padding: 24px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0,0 L100,0 L100,100 Z" fill="rgba(255,255,255,0.1)"/></svg>');
+            background-size: cover;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            position: relative;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+            position: relative;
+            font-weight: 300;
+        }
+
+        .app-content {
+            display: flex;
+            flex: 1;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: var(--light);
+            padding: 24px;
+            border-right: 1px solid var(--gray-200);
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            background: var(--white);
+        }
+
+        /* Screen Management */
+        .screen {
+            display: none;
+            height: 100%;
+        }
+
+        .screen.active {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: var(--white);
+            padding: 20px;
+            border-radius: var(--radius);
+            text-align: center;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+            border-bottom: 4px solid var(--primary);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .stat-card.resolved {
+            border-bottom-color: var(--success);
+        }
+
+        .stat-card.pending {
+            border-bottom-color: var(--warning);
+        }
+
+        .stat-icon {
+            font-size: 24px;
+            margin-bottom: 12px;
+            color: var(--primary);
+        }
+
+        .stat-card.resolved .stat-icon {
+            color: var(--success);
+        }
+
+        .stat-card.pending .stat-icon {
+            color: var(--warning);
+        }
+
+        .stat-number {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+
+        .stat-card.resolved .stat-number {
+            color: var(--success);
+        }
+
+        .stat-card.pending .stat-number {
+            color: var(--warning);
+        }
+
+        .stat-label {
+            font-size: 14px;
+            color: var(--gray-500);
+            font-weight: 500;
+        }
+
+        /* Login Options */
+        .login-options {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-top: 30px;
+        }
+
+        .login-btn {
+            padding: 20px;
+            background: var(--white);
+            border: none;
+            border-radius: var(--radius);
+            text-align: left;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            box-shadow: var(--shadow);
+        }
+
+        .login-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .login-btn.citizen:hover {
+            border-left: 4px solid var(--primary);
+        }
+
+        .login-btn.officer:hover {
+            border-left: 4px solid var(--secondary);
+        }
+
+        .login-btn i {
+            font-size: 28px;
+            color: var(--primary);
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--primary-light);
+            border-radius: 10px;
+        }
+
+        .login-btn.officer i {
+            color: var(--secondary);
+            background: var(--secondary-light);
+        }
+
+        .login-btn h3 {
+            font-size: 18px;
+            margin-bottom: 4px;
+            color: var(--dark);
+        }
+
+        .login-btn p {
+            font-size: 14px;
+            color: var(--gray-500);
+        }
+
+        /* Map Container */
+        .map-container {
+            height: 400px;
+            width: 100%;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--gray-200);
+        }
+
+        #map, #map-officer {
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Form Styles */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--gray-800);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid var(--gray-200);
+            border-radius: var(--radius);
+            font-size: 16px;
+            transition: var(--transition);
+            background: var(--white);
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(30, 64, 175, 0.1);
+        }
+
+        textarea.form-control {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        /* Image Upload Styles */
+        .image-upload-container {
+            border: 2px dashed var(--gray-300);
+            border-radius: var(--radius);
+            padding: 20px;
+            text-align: center;
+            transition: var(--transition);
+            background: var(--gray-100);
+        }
+
+        .image-upload-container.active {
+            border-color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        .image-upload-container p {
+            margin-bottom: 16px;
+            color: var(--gray-500);
+        }
+
+        .image-preview-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .image-preview {
+            position: relative;
+            width: 120px;
+            height: 120px;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+
+        .image-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .remove-image {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: var(--danger);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .complaint-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-top: 10px;
+            cursor: pointer;
+        }
+
+        .image-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .image-modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            max-width: 90%;
+            max-height: 90%;
+            position: relative;
+        }
+
+        .modal-content img {
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: var(--radius);
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            color: white;
+            font-size: 30px;
+            cursor: pointer;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 14px 28px;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: var(--white);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(30, 64, 175, 0.3);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: var(--white);
+        }
+
+        .btn-success:hover {
+            background: var(--secondary-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(6, 214, 160, 0.3);
+        }
+
+        .btn-warning {
+            background: var(--warning);
+            color: var(--dark);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: var(--white);
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--gray-300);
+            color: var(--gray-700);
+        }
+
+        .btn-outline:hover {
+            background: var(--gray-100);
+        }
+
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+
+        /* Complaints List */
+        .complaints-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .complaint-card {
+            background: var(--white);
+            padding: 20px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            border-left: 4px solid var(--primary);
+            transition: var(--transition);
+        }
+
+        .complaint-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .complaint-card.pending {
+            border-left-color: var(--warning);
+        }
+
+        .complaint-card.confirmed {
+            border-left-color: var(--primary);
+        }
+
+        .complaint-card.resolved {
+            border-left-color: var(--success);
+        }
+
+        .complaint-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+        }
+
+        .complaint-description {
+            font-size: 18px;
+            font-weight: 600;
+            flex: 1;
+            color: var(--dark);
+        }
+
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-pending {
+            background: var(--warning);
+            color: var(--dark);
+        }
+
+        .status-confirmed {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+
+        .status-resolved {
+            background: var(--secondary-light);
+            color: var(--success);
+        }
+
+        .priority-badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-right: 8px;
+        }
+
+        .priority-low {
+            background: var(--secondary-light);
+            color: var(--success);
+        }
+
+        .priority-medium {
+            background: var(--warning);
+            color: var(--dark);
+        }
+
+        .priority-high {
+            background: #ffebee;
+            color: var(--danger);
+        }
+
+        .priority-urgent {
+            background: #ffebee;
+            color: var(--danger);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        .complaint-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--gray-200);
+            font-size: 14px;
+            color: var(--gray-500);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* User Info */
+        .user-info {
+            background: var(--white);
+            padding: 20px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            display: none;
+            text-align: center;
+        }
+
+        .user-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 12px;
+            font-size: 24px;
+            color: var(--primary);
+        }
+
+        .user-info h3 {
+            margin-bottom: 4px;
+            color: var(--dark);
+        }
+
+        .user-info p {
+            color: var(--gray-500);
+            font-size: 14px;
+        }
+
+        /* Navigation Tabs */
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            background: var(--light);
+            padding: 8px;
+            border-radius: var(--radius);
+        }
+
+        .nav-tab {
+            padding: 10px 20px;
+            background: transparent;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: var(--transition);
+            font-weight: 600;
+            color: var(--gray-500);
+        }
+
+        .nav-tab.active {
+            background: var(--primary);
+            color: var(--white);
+        }
+
+        /* Leaderboard */
+        .leaderboard-container {
+            background: var(--light);
+            padding: 20px;
+            border-radius: var(--radius);
+            margin-top: 24px;
+        }
+
+        .leaderboard-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: var(--white);
+            margin-bottom: 8px;
+            border-radius: var(--radius);
+            transition: var(--transition);
+        }
+
+        .leaderboard-item:hover {
+            transform: translateX(5px);
+            box-shadow: var(--shadow);
+        }
+
+        .leaderboard-rank {
+            font-weight: bold;
+            color: var(--primary);
+            min-width: 30px;
+            font-size: 18px;
+        }
+
+        .leaderboard-name {
+            flex: 1;
+            font-weight: 500;
+        }
+
+        .leaderboard-points {
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        /* AI Analysis Section */
+        .ai-analysis {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            padding: 20px;
+            border-radius: var(--radius);
+            border: 1px solid var(--primary-light);
+        }
+
+        .ai-prediction {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .prediction-card {
+            background: var(--white);
+            padding: 16px;
+            border-radius: var(--radius);
+            text-align: center;
+            box-shadow: var(--shadow);
+            border-top: 4px solid var(--info);
+        }
+
+        /* Feedback Section */
+        .feedback-section {
+            background: var(--light);
+            padding: 16px;
+            border-radius: var(--radius);
+            margin-top: 16px;
+            display: none;
+        }
+
+        .rating-stars {
+            display: flex;
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        .star {
+            font-size: 24px;
+            color: var(--gray-300);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .star.active {
+            color: #fbbf24;
+        }
+
+        /* Dashboard Sections */
+        .dashboard-section {
+            background: var(--white);
+            padding: 24px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 24px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title i {
+            color: var(--primary);
+        }
+
+        /* Login Screen */
+        .welcome-section {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .welcome-section h2 {
+            font-size: 32px;
+            margin-bottom: 12px;
+            color: var(--dark);
+        }
+
+        .welcome-section p {
+            font-size: 18px;
+            color: var(--gray-500);
+            max-width: 600px;
+            margin: 0 auto 30px;
+        }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 24px;
+            margin-top: 40px;
+        }
+
+        .feature-card {
+            background: var(--white);
+            padding: 24px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            text-align: center;
+            transition: var(--transition);
+        }
+
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .feature-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 16px;
+            font-size: 24px;
+            color: var(--primary);
+        }
+
+        .feature-card h3 {
+            margin-bottom: 8px;
+            color: var(--dark);
+        }
+
+        .feature-card p {
+            color: var(--gray-500);
+            font-size: 14px;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 968px) {
+            .app-content {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid var(--gray-200);
+            }
+            
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .complaint-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .nav-tabs {
+                flex-direction: column;
+            }
+            
+            .nav-tab {
+                text-align: center;
+            }
+        }
+
+        /* Utility Classes */
+        .text-center { text-align: center; }
+        .mb-2 { margin-bottom: 20px; }
+        .mt-2 { margin-top: 20px; }
+        .hidden { display: none; }
+        .flex { display: flex; }
+        .justify-between { justify-content: space-between; }
+        .items-center { align-items: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-water"></i> Sewa Sahayata</h1>
+            <p>AI-Powered Smart Drainage Management System</p>
+        </div>
+
+        <div class="app-content">
+            <div class="sidebar">
+                <div class="user-info" id="user-info">
+                    <div class="user-avatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <h3 id="user-name">User Name</h3>
+                    <p id="user-role">Role</p>
+                    <button class="btn btn-outline mt-2" id="logout-btn">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+
+                <div class="ai-analysis">
+                    <h3><i class="fas fa-brain"></i> AI Insights</h3>
+                    <p>Predictive blockage risk assessment</p>
+                    <div class="ai-prediction">
+                        <div class="prediction-card">
+                            <div class="stat-number" id="high-risk-areas">3</div>
+                            <div>High Risk Areas</div>
+                        </div>
+                        <div class="prediction-card">
+                            <div class="stat-number" id="preventive-cleanings">12</div>
+                            <div>Preventive Actions</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="main-content">
+                <!-- Login Screen -->
+                <div class="screen active" id="login-screen">
+                    <div class="welcome-section">
+                        <h2>Welcome to Sewa Sahayata</h2>
+                        <p>An intelligent drainage management platform connecting citizens and municipalities for cleaner, healthier communities</p>
+                        
+                        <div class="login-options" id="login-options">
+                            <div class="login-btn citizen" data-role="citizen">
+                                <i class="fas fa-user"></i>
+                                <div>
+                                    <h3>Citizen</h3>
+                                    <p>Submit and track complaints</p>
+                                </div>
+                            </div>
+                            <div class="login-btn officer" data-role="officer">
+                                <i class="fas fa-user-shield"></i>
+                                <div>
+                                    <h3>Government Officer</h3>
+                                    <p>Manage complaints and analytics</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-icon">
+                                    <i class="fas fa-list"></i>
+                                </div>
+                                <div class="stat-number" id="total-complaints">5</div>
+                                <div class="stat-label">Total Complaints</div>
+                            </div>
+                            <div class="stat-card resolved">
+                                <div class="stat-icon">
+                                    <i class="fas fa-check-circle"></i>
+                                </div>
+                                <div class="stat-number" id="resolved-complaints">2</div>
+                                <div class="stat-label">Resolved</div>
+                            </div>
+                            <div class="stat-card pending">
+                                <div class="stat-icon">
+                                    <i class="fas fa-clock"></i>
+                                </div>
+                                <div class="stat-number" id="pending-complaints">3</div>
+                                <div class="stat-label">Pending</div>
+                            </div>
+                        </div>
+
+                        <div class="feature-grid">
+                            <div class="feature-card">
+                                <div class="feature-icon">
+                                    <i class="fas fa-map-marker-alt"></i>
+                                </div>
+                                <h3>Report Issues</h3>
+                                <p>Easily report drainage problems with location tracking</p>
+                            </div>
+                            <div class="feature-card">
+                                <div class="feature-icon">
+                                    <i class="fas fa-camera"></i>
+                                </div>
+                                <h3>Photo Evidence</h3>
+                                <p>Upload images to help officers assess severity</p>
+                            </div>
+                            <div class="feature-card">
+                                <div class="feature-icon">
+                                    <i class="fas fa-brain"></i>
+                                </div>
+                                <h3>AI-Powered</h3>
+                                <p>Predictive analytics to prevent issues before they occur</p>
+                            </div>
+                            <div class="feature-card">
+                                <div class="feature-icon">
+                                    <i class="fas fa-chart-line"></i>
+                                </div>
+                                <h3>Real-Time Tracking</h3>
+                                <p>Monitor complaint status and resolution progress</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Citizen Dashboard -->
+                <div class="screen" id="citizen-dashboard">
+                    <div class="dashboard-section">
+                        <h2 class="section-title"><i class="fas fa-user"></i> Citizen Dashboard</h2>
+                        
+                        <div class="map-container">
+                            <div id="map"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="dashboard-section">
+                        <h3 class="section-title"><i class="fas fa-plus-circle"></i> Register a Complaint</h3>
+                        <form id="new-complaint-form">
+                            <div class="form-group">
+                                <label for="location-input">Complaint Location</label>
+                                <input type="text" id="location-input" class="form-control" placeholder="Tap map to get location" readonly>
+                                <small class="location-coords" id="location-coords">Latitude: 0, Longitude: 0</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="description-input">Description</label>
+                                <textarea id="description-input" class="form-control" placeholder="Describe the drainage issue here..."></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="contact-input">Contact Number</label>
+                                <input type="tel" id="contact-input" class="form-control" placeholder="e.g., +91-9876543210">
+                            </div>
+                            <div class="form-group">
+                                <label for="priority-input">Priority Level</label>
+                                <select id="priority-input" class="form-control">
+                                    <option value="low">Low</option>
+                                    <option value="medium" selected>Medium</option>
+                                    <option value="high">High</option>
+                                    <option value="urgent">Urgent</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Upload Photo Evidence (Optional)</label>
+                                <div class="image-upload-container" id="image-upload-container">
+                                    <p>Drag & drop images here or click to browse</p>
+                                    <input type="file" id="image-upload" accept="image/*" multiple style="display: none;">
+                                    <button type="button" class="btn btn-outline" id="upload-btn">
+                                        <i class="fas fa-cloud-upload-alt"></i> Select Images
+                                    </button>
+                                    <div class="image-preview-container" id="image-preview-container"></div>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-paper-plane"></i> Submit Complaint
+                            </button>
+                        </form>
+                    </div>
+                    
+                    <div class="dashboard-section">
+                        <h3 class="section-title"><i class="fas fa-history"></i> My Complaint History</h3>
+                        <div class="complaints-list" id="customer-complaints-list">
+                            <!-- Complaints will be dynamically inserted here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Officer Dashboard -->
+                <div class="screen" id="officer-dashboard">
+                    <div class="dashboard-section">
+                        <h2 class="section-title"><i class="fas fa-user-shield"></i> Complaint Management</h2>
+                        
+                        <div class="map-container">
+                            <div id="map-officer"></div>
+                        </div>
+
+                        <div class="nav-tabs">
+                            <button class="nav-tab active" data-view="all">All Complaints</button>
+                            <button class="nav-tab" data-view="my">Assigned to Me</button>
+                            <button class="nav-tab" data-view="resolved">Resolved</button>
+                            <button class="nav-tab" data-view="urgent">Urgent</button>
+                            <button class="nav-tab" data-view="predictive">AI Predictive</button>
+                        </div>
+
+                        <div class="complaints-list" id="officer-complaints-list">
+                            <!-- Complaints will be dynamically inserted here -->
+                        </div>
+                    </div>
+
+                    <div class="leaderboard-container">
+                        <h3 class="section-title"><i class="fas fa-trophy"></i> Municipality Leaderboard</h3>
+                        <div id="leaderboard-list">
+                            <!-- Leaderboard will be populated by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Modal -->
+    <div class="image-modal" id="image-modal">
+        <div class="modal-content">
+            <span class="close-modal" id="close-modal">&times;</span>
+            <img id="modal-image" src="" alt="Complaint Image">
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Application State
+        let userRole = null;
+        let userId = 'user_' + Math.floor(1000 + Math.random() * 9000);
+        let customerMap = null;
+        let officerMap = null;
+        let customerMarker = null;
+        let currentOfficerView = 'all';
+        let selectedLocation = null;
+        let uploadedImages = [];
+
+        // Mock Data Storage with enhanced fields
+        const mockComplaints = [
+            {
+                id: '1',
+                userId: 'user_123',
+                location: { lat: 28.6139, lng: 77.2090 },
+                description: 'Blocked drainage near main road causing waterlogging',
+                contactNumber: '+91-9876543210',
+                status: 'pending',
+                priority: 'medium',
+                municipalityId: 'municipality_A',
+                createdAt: new Date().toISOString(),
+                feedback: null,
+                aiRiskScore: 0.7,
+                images: ['https://via.placeholder.com/600x400?text=Blocked+Drainage']
+            },
+            {
+                id: '2',
+                userId: 'user_456',
+                location: { lat: 19.0760, lng: 72.8777 },
+                description: 'Overflowing drain near school creating health hazard',
+                contactNumber: '+91-9876543211',
+                status: 'confirmed',
+                priority: 'high',
+                municipalityId: 'municipality_A',
+                createdAt: new Date(Date.now() - 86400000).toISOString(),
+                assignedOfficer: 'Officer_001',
+                feedback: { rating: 4, comment: 'Quick response, but area still needs monitoring' },
+                aiRiskScore: 0.9,
+                images: ['https://via.placeholder.com/600x400?text=Overflowing+Drain', 'https://via.placeholder.com/600x400?text=Water+Accumulation']
+            },
+            {
+                id: '3',
+                userId: 'user_789',
+                location: { lat: 12.9716, lng: 77.5946 },
+                description: 'Sewage leak in residential area',
+                contactNumber: '+91-9876543212',
+                status: 'resolved',
+                priority: 'urgent',
+                municipalityId: 'municipality_B',
+                createdAt: new Date(Date.now() - 172800000).toISOString(),
+                resolvedAt: new Date(Date.now() - 86400000).toISOString(),
+                feedback: { rating: 5, comment: 'Excellent service! Problem solved completely.' },
+                aiRiskScore: 0.8,
+                images: ['https://via.placeholder.com/600x400?text=Sewage+Leak']
+            },
+            {
+                id: '4',
+                userId: 'user_111',
+                location: { lat: 28.6500, lng: 77.2300 },
+                description: 'Water accumulation after rain in park area',
+                contactNumber: '+91-9876543213',
+                status: 'pending',
+                priority: 'low',
+                municipalityId: 'municipality_A',
+                createdAt: new Date(Date.now() - 43200000).toISOString(),
+                feedback: null,
+                aiRiskScore: 0.5,
+                images: []
+            },
+            {
+                id: '5',
+                userId: 'user_222',
+                location: { lat: 28.6700, lng: 77.2100 },
+                description: 'Drain cover broken posing safety hazard',
+                contactNumber: '+91-9876543214',
+                status: 'resolved',
+                priority: 'high',
+                municipalityId: 'municipality_B',
+                createdAt: new Date(Date.now() - 259200000).toISOString(),
+                resolvedAt: new Date(Date.now() - 172800000).toISOString(),
+                feedback: { rating: 4, comment: 'Fixed promptly but took longer than expected' },
+                aiRiskScore: 0.7,
+                images: ['https://via.placeholder.com/600x400?text=Broken+Drain+Cover']
+            }
+        ];
+
+        // AI Predictive Data
+        const mockPredictiveData = [
+            { lat: 28.6200, lng: 77.2100, riskScore: 0.85, area: 'Commercial District', lastCleaned: '15 days ago' },
+            { lat: 28.6300, lng: 77.2200, riskScore: 0.72, area: 'Residential Block B', lastCleaned: '20 days ago' },
+            { lat: 28.6400, lng: 77.2300, riskScore: 0.91, area: 'Market Area', lastCleaned: '25 days ago' }
+        ];
+
+        const mockScores = {
+            'municipality_A': { name: 'Municipality A', points: 150 },
+            'municipality_B': { name: 'Municipality B', points: 120 },
+            'municipality_C': { name: 'Municipality C', points: 90 }
+        };
+
+        // Data Storage Class
+        class DataStorage {
+            constructor() {
+                this.complaints = JSON.parse(localStorage.getItem('complaints')) || mockComplaints;
+                this.scores = JSON.parse(localStorage.getItem('scores')) || mockScores;
+                this.predictiveData = JSON.parse(localStorage.getItem('predictiveData')) || mockPredictiveData;
+                this.saveData();
+            }
+            
+            saveData() {
+                localStorage.setItem('complaints', JSON.stringify(this.complaints));
+                localStorage.setItem('scores', JSON.stringify(this.scores));
+                localStorage.setItem('predictiveData', JSON.stringify(this.predictiveData));
+            }
+            
+            addComplaint(complaint) {
+                complaint.id = Date.now().toString();
+                complaint.createdAt = new Date().toISOString();
+                complaint.status = 'pending';
+                // AI calculates risk score based on location and description
+                complaint.aiRiskScore = this.calculateRiskScore(complaint.location, complaint.description);
+                this.complaints.push(complaint);
+                this.saveData();
+                return complaint;
+            }
+            
+            calculateRiskScore(location, description) {
+                // Mock AI algorithm to calculate risk
+                let score = Math.random() * 0.3 + 0.5; // Base score between 0.5-0.8
+                
+                // Increase score for certain keywords
+                const highRiskWords = ['overflow', 'blocked', 'sewage', 'health', 'school', 'hospital'];
+                highRiskWords.forEach(word => {
+                    if (description.toLowerCase().includes(word)) {
+                        score += 0.1;
+                    }
+                });
+                
+                return Math.min(score, 0.95); // Cap at 0.95
+            }
+            
+            updateComplaint(id, updates) {
+                const index = this.complaints.findIndex(c => c.id === id);
+                if (index !== -1) {
+                    this.complaints[index] = { ...this.complaints[index], ...updates };
+                    this.saveData();
+                    return this.complaints[index];
+                }
+                return null;
+            }
+            
+            addFeedback(complaintId, feedback) {
+                const complaint = this.complaints.find(c => c.id === complaintId);
+                if (complaint) {
+                    complaint.feedback = feedback;
+                    // Update municipality score based on feedback
+                    if (feedback.rating >= 4) {
+                        this.scores[complaint.municipalityId].points += 5;
+                    }
+                    this.saveData();
+                    return complaint;
+                }
+                return null;
+            }
+            
+            getComplaintsByUser(userId) {
+                return this.complaints.filter(c => c.userId === userId);
+            }
+            
+            getComplaintsByStatus(status) {
+                if (status === 'all') return this.complaints.filter(c => c.status !== 'resolved');
+                if (status === 'my') return this.complaints.filter(c => c.municipalityId === 'municipality_A' && c.status !== 'resolved');
+                if (status === 'urgent') return this.complaints.filter(c => (c.priority === 'urgent' || c.aiRiskScore > 0.8) && c.status !== 'resolved');
+                if (status === 'predictive') return this.predictiveData;
+                return this.complaints.filter(c => c.status === status);
+            }
+            
+            getStatistics() {
+                return {
+                    total: this.complaints.length,
+                    resolved: this.complaints.filter(c => c.status === 'resolved').length,
+                    pending: this.complaints.filter(c => c.status === 'pending').length,
+                    highRiskAreas: this.predictiveData.filter(a => a.riskScore > 0.8).length,
+                    preventiveActions: this.predictiveData.length * 4 // Mock data
+                };
+            }
+        }
+
+        const storage = new DataStorage();
+
+        // DOM Elements
+        const loginScreen = document.getElementById('login-screen');
+        const citizenDashboard = document.getElementById('citizen-dashboard');
+        const officerDashboard = document.getElementById('officer-dashboard');
+        const userInfo = document.getElementById('user-info');
+        const loginOptions = document.getElementById('login-options');
+        const userName = document.getElementById('user-name');
+        const userRoleElem = document.getElementById('user-role');
+        const logoutBtn = document.getElementById('logout-btn');
+        const customerLoginBtn = document.querySelector('.login-btn.citizen');
+        const officerLoginBtn = document.querySelector('.login-btn.officer');
+        const newComplaintForm = document.getElementById('new-complaint-form');
+        const locationInput = document.getElementById('location-input');
+        const locationCoords = document.getElementById('location-coords');
+        const customerComplaintsList = document.getElementById('customer-complaints-list');
+        const officerComplaintsList = document.getElementById('officer-complaints-list');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const totalComplaintsElem = document.getElementById('total-complaints');
+        const resolvedComplaintsElem = document.getElementById('resolved-complaints');
+        const pendingComplaintsElem = document.getElementById('pending-complaints');
+        const highRiskAreasElem = document.getElementById('high-risk-areas');
+        const preventiveCleaningsElem = document.getElementById('preventive-cleanings');
+        const navTabs = document.querySelectorAll('.nav-tab');
+        const imageUploadContainer = document.getElementById('image-upload-container');
+        const imageUpload = document.getElementById('image-upload');
+        const uploadBtn = document.getElementById('upload-btn');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imageModal = document.getElementById('image-modal');
+        const modalImage = document.getElementById('modal-image');
+        const closeModal = document.getElementById('close-modal');
+
+        // Utility Functions
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function updateStatistics() {
+            const stats = storage.getStatistics();
+            totalComplaintsElem.textContent = stats.total;
+            resolvedComplaintsElem.textContent = stats.resolved;
+            pendingComplaintsElem.textContent = stats.pending;
+            highRiskAreasElem.textContent = stats.highRiskAreas;
+            preventiveCleaningsElem.textContent = stats.preventiveActions;
+        }
+
+        function renderLeaderboard() {
+            const sortedScores = Object.entries(storage.scores).sort(([,a], [,b]) => b.points - a.points);
+            leaderboardList.innerHTML = sortedScores.map(([id, data], index) => `
+                <div class="leaderboard-item">
+                    <div class="leaderboard-rank">${index + 1}</div>
+                    <div class="leaderboard-name">${data.name}</div>
+                    <div class="leaderboard-points">${data.points} pts</div>
+                </div>
+            `).join('');
+        }
+
+        function getStatusColor(status) {
+            switch(status) {
+                case 'pending': return 'warning';
+                case 'confirmed': return 'primary';
+                case 'resolved': return 'success';
+                default: return 'gray';
+            }
+        }
+
+        function getPriorityColor(priority) {
+            switch(priority) {
+                case 'low': return 'low';
+                case 'medium': return 'medium';
+                case 'high': return 'high';
+                case 'urgent': return 'urgent';
+                default: return 'medium';
+            }
+        }
+
+        function renderComplaintItem(complaint, isOfficer = false) {
+            const item = document.createElement('div');
+            
+            if (currentOfficerView === 'predictive') {
+                // Render predictive data differently
+                item.className = 'complaint-card';
+                item.innerHTML = `
+                    <div class="complaint-header">
+                        <div class="complaint-description">${complaint.area} - Risk Level: ${Math.round(complaint.riskScore * 100)}%</div>
+                        <span class="status-badge status-pending">Predictive</span>
+                    </div>
+                    <div>
+                        <span>Last cleaned: ${complaint.lastCleaned}</span>
+                    </div>
+                    <div class="complaint-meta">
+                        <span>AI Recommendation: Schedule preventive cleaning</span>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn btn-success schedule-btn" data-lat="${complaint.lat}" data-lng="${complaint.lng}">Schedule Cleaning</button>
+                    </div>
+                `;
+            } else {
+                item.className = `complaint-card ${complaint.status}`;
+                
+                let officerActions = '';
+                let citizenActions = '';
+                let imageGallery = '';
+                
+                // Add image gallery if images exist
+                if (complaint.images && complaint.images.length > 0) {
+                    imageGallery = `
+                        <div class="image-gallery">
+                            <p><strong>Uploaded Images:</strong></p>
+                            <div class="image-preview-container">
+                                ${complaint.images.map((img, index) => `
+                                    <div class="image-preview">
+                                        <img src="${img}" alt="Complaint image ${index + 1}" class="complaint-image" data-src="${img}">
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                if (isOfficer) {
+                    if (complaint.status === 'pending') {
+                        officerActions = `<button class="btn btn-success accept-btn" data-id="${complaint.id}">Accept</button>`;
+                    }
+                    if (complaint.status === 'confirmed') {
+                        officerActions = `<button class="btn btn-primary resolve-btn" data-id="${complaint.id}">Resolve</button>`;
+                    }
+                } else {
+                    if (complaint.status === 'resolved' && !complaint.feedback) {
+                        citizenActions = `
+                            <div class="feedback-section" id="feedback-${complaint.id}">
+                                <h4>How was the service?</h4>
+                                <div class="rating-stars">
+                                    <span class="star" data-rating="1">★</span>
+                                    <span class="star" data-rating="2">★</span>
+                                    <span class="star" data-rating="3">★</span>
+                                    <span class="star" data-rating="4">★</span>
+                                    <span class="star" data-rating="5">★</span>
+                                </div>
+                                <textarea class="form-control" placeholder="Additional comments (optional)" id="comment-${complaint.id}"></textarea>
+                                <button class="btn btn-success submit-feedback-btn" data-id="${complaint.id}">Submit Feedback</button>
+                            </div>
+                        `;
+                    } else if (complaint.feedback) {
+                        citizenActions = `<p><strong>Your feedback:</strong> ${'★'.repeat(complaint.feedback.rating)}${'☆'.repeat(5-complaint.feedback.rating)} - ${complaint.feedback.comment || 'No comment'}</p>`;
+                    }
+                }
+
+                item.innerHTML = `
+                    <div class="complaint-header">
+                        <div class="complaint-description">${complaint.description}</div>
+                        <span class="status-badge status-${complaint.status}">${complaint.status}</span>
+                    </div>
+                    <div>
+                        <span class="priority-badge priority-${getPriorityColor(complaint.priority)}">${complaint.priority}</span>
+                        ${complaint.aiRiskScore ? `<span>AI Risk: ${Math.round(complaint.aiRiskScore * 100)}%</span>` : ''}
+                        <span>Contact: ${complaint.contactNumber}</span>
+                    </div>
+                    ${isOfficer ? `<div><strong>Location:</strong> ${complaint.location.lat.toFixed(6)}, ${complaint.location.lng.toFixed(6)}</div>` : ''}
+                    ${imageGallery}
+                    <div class="action-buttons">
+                        ${officerActions}
+                    </div>
+                    ${citizenActions}
+                    <div class="complaint-meta">
+                        <span>Submitted: ${new Date(complaint.createdAt).toLocaleDateString()}</span>
+                        <span>By: ${complaint.userId.substring(0, 8)}</span>
+                    </div>
+                `;
+            }
+            
+            return item;
+        }
+
+        // Image Upload Functions
+        function handleImageUpload(files) {
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                if (!file.type.match('image.*')) continue;
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imageData = e.target.result;
+                    uploadedImages.push(imageData);
+                    renderImagePreview(imageData);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function renderImagePreview(imageData) {
+            const preview = document.createElement('div');
+            preview.className = 'image-preview';
+            preview.innerHTML = `
+                <img src="${imageData}" alt="Preview">
+                <button type="button" class="remove-image">&times;</button>
+            `;
+            imagePreviewContainer.appendChild(preview);
+            
+            // Add event listener for remove button
+            preview.querySelector('.remove-image').addEventListener('click', function() {
+                const index = uploadedImages.indexOf(imageData);
+                if (index !== -1) {
+                    uploadedImages.splice(index, 1);
+                }
+                preview.remove();
+            });
+        }
+
+        function clearImageUploads() {
+            uploadedImages = [];
+            imagePreviewContainer.innerHTML = '';
+        }
+
+        // Map Functions
+        function initCustomerMap() {
+            if (!customerMap) {
+                customerMap = L.map('map').setView([20.5937, 78.9629], 5);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(customerMap);
+                
+                // Center on a more specific location for better UX
+                setTimeout(() => {
+                    customerMap.setView([28.6139, 77.2090], 10);
+                }, 500);
+                
+                customerMap.on('click', function(e) {
+                    selectedLocation = e.latlng;
+                    locationInput.value = `${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`;
+                    locationCoords.textContent = `Latitude: ${e.latlng.lat.toFixed(6)}, Longitude: ${e.latlng.lng.toFixed(6)}`;
+                    if (customerMarker) {
+                        customerMap.removeLayer(customerMarker);
+                    }
+                    customerMarker = L.marker(e.latlng).addTo(customerMap)
+                        .bindPopup('Complaint Location')
+                        .openPopup();
+                });
+            }
+            
+            // Add markers for user complaints
+            const userComplaints = storage.getComplaintsByUser(userId);
+            userComplaints.forEach(complaint => {
+                const color = complaint.status === 'resolved' ? 'green' : 
+                             complaint.status === 'confirmed' ? 'blue' : 'red';
+                
+                const icon = L.divIcon({
+                    className: 'custom-marker',
+                    html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white;"></div>`,
+                    iconSize: [20, 20]
+                });
+                
+                L.marker([complaint.location.lat, complaint.location.lng], { icon })
+                    .addTo(customerMap)
+                    .bindPopup(`
+                        <strong>${complaint.description}</strong><br>
+                        Status: ${complaint.status}<br>
+                        Priority: ${complaint.priority}
+                    `);
+            });
+        }
+
+        function initOfficerMap() {
+            if (!officerMap) {
+                officerMap = L.map('map-officer').setView([20.5937, 78.9629], 5);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(officerMap);
+                
+                // Center on a more specific location
+                setTimeout(() => {
+                    officerMap.setView([19.0760, 72.8777], 10);
+                }, 500);
+            }
+            
+            // Clear existing markers
+            officerMap.eachLayer(layer => {
+                if (layer instanceof L.Marker) {
+                    officerMap.removeLayer(layer);
+                }
+            });
+            
+            if (currentOfficerView === 'predictive') {
+                // Add predictive markers
+                storage.predictiveData.forEach(area => {
+                    const color = area.riskScore > 0.8 ? 'red' : 
+                                 area.riskScore > 0.6 ? 'orange' : 'yellow';
+                    
+                    const icon = L.divIcon({
+                        className: 'custom-marker',
+                        html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white;"></div>`,
+                        iconSize: [20, 20]
+                    });
+                    
+                    L.marker([area.lat, area.lng], { icon })
+                        .addTo(officerMap)
+                        .bindPopup(`
+                            <strong>${area.area}</strong><br>
+                            Risk Score: ${Math.round(area.riskScore * 100)}%<br>
+                            Last Cleaned: ${area.lastCleaned}
+                        `);
+                });
+            } else {
+                // Add markers for complaints
+                const complaints = storage.getComplaintsByStatus(currentOfficerView);
+                complaints.forEach(complaint => {
+                    const color = complaint.status === 'resolved' ? 'green' : 
+                                 complaint.status === 'confirmed' ? 'blue' : 'red';
+                    
+                    const icon = L.divIcon({
+                        className: 'custom-marker',
+                        html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white;"></div>`,
+                        iconSize: [20, 20]
+                    });
+                    
+                    const marker = L.marker([complaint.location.lat, complaint.location.lng], { icon })
+                        .addTo(officerMap);
+                    
+                    // Create popup content with images if available
+                    let popupContent = `
+                        <strong>${complaint.description}</strong><br>
+                        Status: ${complaint.status}<br>
+                        Priority: ${complaint.priority}<br>
+                        AI Risk: ${Math.round(complaint.aiRiskScore * 100)}%<br>
+                        Location: ${complaint.location.lat.toFixed(6)}, ${complaint.location.lng.toFixed(6)}
+                    `;
+                    
+                    if (complaint.images && complaint.images.length > 0) {
+                        popupContent += `<br><br><strong>Images:</strong><br>`;
+                        complaint.images.forEach((img, index) => {
+                            popupContent += `<img src="${img}" style="max-width: 150px; margin: 5px; cursor: pointer;" onclick="openModal('${img}')">`;
+                        });
+                    }
+                    
+                    marker.bindPopup(popupContent);
+                });
+            }
+        }
+
+        // Event Listeners
+        customerLoginBtn.addEventListener('click', () => {
+            userRole = 'citizen';
+            userName.textContent = 'Citizen User';
+            userRoleElem.textContent = 'Citizen';
+            userInfo.style.display = 'block';
+            loginOptions.style.display = 'none';
+            showScreen('citizen-dashboard');
+            initCustomerMap();
+            updateCustomerComplaints();
+        });
+
+        officerLoginBtn.addEventListener('click', () => {
+            userRole = 'officer';
+            userName.textContent = 'Government Officer';
+            userRoleElem.textContent = 'Officer';
+            userInfo.style.display = 'block';
+            loginOptions.style.display = 'none';
+            showScreen('officer-dashboard');
+            initOfficerMap();
+            updateOfficerComplaints();
+            renderLeaderboard();
+        });
+
+        logoutBtn.addEventListener('click', () => {
+            userRole = null;
+            userInfo.style.display = 'none';
+            loginOptions.style.display = 'flex';
+            showScreen('login-screen');
+        });
+
+        // Image upload event listeners
+        uploadBtn.addEventListener('click', function() {
+            imageUpload.click();
+        });
+
+        imageUpload.addEventListener('change', function() {
+            handleImageUpload(this.files);
+            this.value = ''; // Reset input to allow uploading same file again
+        });
+
+        imageUploadContainer.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            this.classList.add('active');
+        });
+
+        imageUploadContainer.addEventListener('dragleave', function() {
+            this.classList.remove('active');
+        });
+
+        imageUploadContainer.addEventListener('drop', function(e) {
+            e.preventDefault();
+            this.classList.remove('active');
+            handleImageUpload(e.dataTransfer.files);
+        });
+
+        // Modal functionality
+        function openModal(imageSrc) {
+            modalImage.src = imageSrc;
+            imageModal.classList.add('active');
+        }
+
+        closeModal.addEventListener('click', function() {
+            imageModal.classList.remove('active');
+        });
+
+        imageModal.addEventListener('click', function(e) {
+            if (e.target === imageModal) {
+                imageModal.classList.remove('active');
+            }
+        });
+
+        newComplaintForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const description = document.getElementById('description-input').value;
+            const contact = document.getElementById('contact-input').value;
+            const priority = document.getElementById('priority-input').value;
+
+            if (!selectedLocation || !description || !contact) {
+                alert('Please fill all required fields and select a location on the map');
+                return;
+            }
+
+            const newComplaint = {
+                userId: userId,
+                location: { lat: selectedLocation.lat, lng: selectedLocation.lng },
+                description: description,
+                contactNumber: contact,
+                priority: priority,
+                municipalityId: 'municipality_A',
+                images: [...uploadedImages] // Store uploaded images
+            };
+
+            storage.addComplaint(newComplaint);
+            updateStatistics();
+            updateCustomerComplaints();
+            
+            // Reset form
+            newComplaintForm.reset();
+            clearImageUploads();
+            if (customerMarker) {
+                customerMap.removeLayer(customerMarker);
+                customerMarker = null;
+            }
+            locationCoords.textContent = 'Latitude: 0, Longitude: 0';
+            selectedLocation = null;
+            
+            alert('Complaint submitted successfully!');
+        });
+
+        officerComplaintsList.addEventListener('click', function(e) {
+            if (e.target.classList.contains('accept-btn')) {
+                const complaintId = e.target.getAttribute('data-id');
+                storage.updateComplaint(complaintId, { 
+                    status: 'confirmed',
+                    assignedOfficer: 'Officer_001'
+                });
+                updateOfficerComplaints();
+                initOfficerMap();
+                alert('Complaint accepted successfully!');
+            }
+            
+            if (e.target.classList.contains('resolve-btn')) {
+                const complaintId = e.target.getAttribute('data-id');
+                storage.updateComplaint(complaintId, { 
+                    status: 'resolved',
+                    resolvedAt: new Date().toISOString()
+                });
+                updateOfficerComplaints();
+                initOfficerMap();
+                updateStatistics();
+                alert('Complaint resolved successfully!');
+            }
+            
+            if (e.target.classList.contains('schedule-btn')) {
+                const lat = e.target.getAttribute('data-lat');
+                const lng = e.target.getAttribute('data-lng');
+                alert(`Preventive cleaning scheduled for location: ${lat}, ${lng}`);
+            }
+            
+            // Handle image clicks in officer view
+            if (e.target.classList.contains('complaint-image')) {
+                openModal(e.target.getAttribute('data-src') || e.target.src);
+            }
+        });
+
+        customerComplaintsList.addEventListener('click', function(e) {
+            if (e.target.classList.contains('submit-feedback-btn')) {
+                const complaintId = e.target.getAttribute('data-id');
+                const stars = document.querySelectorAll(`#feedback-${complaintId} .star.active`);
+                const comment = document.getElementById(`comment-${complaintId}`).value;
+                
+                if (stars.length === 0) {
+                    alert('Please provide a rating');
+                    return;
+                }
+                
+                const rating = stars.length;
+                storage.addFeedback(complaintId, { rating, comment });
+                updateCustomerComplaints();
+                alert('Thank you for your feedback!');
+            }
+            
+            if (e.target.classList.contains('star')) {
+                const rating = parseInt(e.target.getAttribute('data-rating'));
+                const stars = e.target.parentElement.querySelectorAll('.star');
+                
+                stars.forEach((star, index) => {
+                    if (index < rating) {
+                        star.classList.add('active');
+                    } else {
+                        star.classList.remove('active');
+                    }
+                });
+            }
+            
+            // Handle image clicks in customer view
+            if (e.target.classList.contains('complaint-image')) {
+                openModal(e.target.getAttribute('data-src') || e.target.src);
+            }
+        });
+
+        // Nav tabs for officer dashboard
+        navTabs.forEach(tab => {
+            tab.addEventListener('click', function() {
+                navTabs.forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                currentOfficerView = this.getAttribute('data-view');
+                updateOfficerComplaints();
+                initOfficerMap();
+            });
+        });
+
+        // Update functions
+        function updateCustomerComplaints() {
+            const complaints = storage.getComplaintsByUser(userId);
+            customerComplaintsList.innerHTML = '';
+            
+            if (complaints.length === 0) {
+                customerComplaintsList.innerHTML = '<p class="text-center">No complaints submitted yet.</p>';
+                return;
+            }
+            
+            complaints.forEach(complaint => {
+                customerComplaintsList.appendChild(renderComplaintItem(complaint));
+            });
+        }
+
+        function updateOfficerComplaints() {
+            const complaints = storage.getComplaintsByStatus(currentOfficerView);
+            officerComplaintsList.innerHTML = '';
+            
+            if (complaints.length === 0) {
+                officerComplaintsList.innerHTML = '<p class="text-center">No complaints found.</p>';
+                return;
+            }
+            
+            complaints.forEach(complaint => {
+                officerComplaintsList.appendChild(renderComplaintItem(complaint, true));
+            });
+        }
+
+        // Initialize the application
+        updateStatistics();
+    </script>
+</body>
+</html>
